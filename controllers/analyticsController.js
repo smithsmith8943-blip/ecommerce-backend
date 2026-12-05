@@ -55,10 +55,13 @@ const getRecommendations = asyncHandler(async (req, res) => {
 
 // Admin: exports purchase data as CSV to load into RapidMiner
 const exportForRapidMiner = asyncHandler(async (req, res) => {
-  const orders = await Order.find();
-  const rows = ["orderId,userId,productId,quantity"];
+  const orders = await Order.find().populate("items.product", "name");
+  const rows = ["orderId,userId,product,quantity"];
   orders.forEach((o) =>
-    o.items.forEach((i) => rows.push(`${o._id},${o.user},${i.product},${i.quantity}`))
+    o.items.forEach((i) => {
+      if (i.product)
+        rows.push(`${o._id},${o.user},${i.product.name},${i.quantity}`);
+    })
   );
   res.header("Content-Type", "text/csv");
   res.attachment("orders_for_rapidminer.csv");
