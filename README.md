@@ -1,17 +1,34 @@
-# E-commerce Backend
+# ShopEasy – E-Commerce Backend API
 
-A secure REST API built with Node.js, Express and MongoDB. It has JWT authentication, role-based access control (admin, user, guest), product CRUD with filter/sort/search, orders, user profiles, and product recommendations using RapidMiner (Altair AI Studio).
+REST API for a MERN e-commerce application, built with Node.js, Express and MongoDB.
 
-- **Live API:** <<paste your Render link here>>
-- **GitHub:** https://github.com/smithsmith8943-blip/ecommerce-backend
+- **Live API:** https://ecommerce-backend-imoa.onrender.com
+- **Live frontend:** https://frontendshopeasy.netlify.app
+- **Frontend repo:** https://github.com/smithsmith8943-blip/ecommerce-frontend
 
-## Tech stack
-Node.js, Express.js, MongoDB with Mongoose, bcryptjs, jsonwebtoken, dotenv, cors, nodemon, Altair AI Studio (RapidMiner)
+> The API is hosted on Render's free tier, so the first request after a period of inactivity can take up to a minute while the server wakes up.
 
-## Folder structure
+## Features
+
+- Secure authentication with JWT and bcryptjs password hashing
+- Role-based access control (admin / user / guest) through middleware
+- CRUD APIs for products, orders and user profiles
+- Product search, category and price filters, sorting and pagination
+- Order creation with server-side price calculation and stock checks
+- Recommendation endpoint (co-purchase analysis with category and newest fallbacks)
+- Admin CSV export of order data for RapidMiner
+- Input sanitizing and centralized error handling
+
+## Tech Stack
+
+Node.js, Express, MongoDB Atlas, Mongoose, JSON Web Tokens, bcryptjs, dotenv, cors, RapidMiner
+
+## Folder Structure
+
 ```
 ecommerce-backend/
 ├── index.js
+├── seed.js
 ├── config/dbConnection.js
 ├── models/            user.js, product.js, order.js
 ├── controllers/       authentication.js, userProfile.js, productController.js,
@@ -19,84 +36,100 @@ ecommerce-backend/
 ├── routes/            authenticationRoutes.js, userProfileRoutes.js, productRoutes.js,
 │                      orderRoutes.js, analyticsRoutes.js
 ├── middleware/        authMiddleware.js, errorHandler.js, sanitize.js
-├── docs/              orders.csv, RapidMiner process and screenshots
-├── seed.js            sample data script
-├── .env
-└── .gitignore
+└── docs/orders.csv    sample data exported for RapidMiner
 ```
 
-## Setup
-1. Clone the repo and run `npm install`
-2. Create a `.env` file:
+## Getting Started
+
+1. Clone the repo and install packages:
+   ```
+   git clone https://github.com/smithsmith8943-blip/ecommerce-backend.git
+   cd ecommerce-backend
+   npm install
+   ```
+2. Create a `.env` file in the project root:
+   ```
+   PORT=5000
+   MONGO_URI=your_mongodb_connection_string
+   JWT_SECRET=your_secret_key
+   ```
+3. Start the server:
+   ```
+   npm run dev
+   ```
+4. Optional: add sample products, users and orders with `node seed.js`.
+
+## Authentication
+
+Log in to receive a token, then send it with protected requests:
+
 ```
-PORT=5000
-MONGO_URI=mongodb://127.0.0.1:27017/ecommerce
-JWT_SECRET=your_long_secret
+Authorization: Bearer <token>
 ```
-3. Run `npm run dev` (development) or `npm start` (production)
 
-## Security
-- Passwords are hashed with bcryptjs (10 salt rounds)
-- JWT tokens (7-day expiry) protect all sensitive routes
-- Role-based middleware (`authorize`) for admin, user and guest
-- Input validation and error handling on all APIs
-- Input sanitization removes MongoDB operators (`$`, `.`) from request data
-- Nobody can register as admin directly, and admins are promoted in the database
+Registration only creates `user` or `guest` accounts. Admin accounts are set in the database.
 
-## Roles
-| Role | Access |
-|---|---|
-| guest | Browse and search products |
-| user | Guest access, plus own profile, place orders, view own orders, recommendations |
-| admin | Everything: product CRUD, all orders and order status, manage users, data export |
+## API Endpoints
 
-## API endpoints
+### Auth
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | /api/auth/register | Public | Create an account |
+| POST | /api/auth/login | Public | Log in, returns user details and token |
 
-**Auth**
-- `POST /api/auth/register` register
-- `POST /api/auth/login` login, returns a token
+### Users (login required)
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | /api/users/me | Logged in | Get your own profile |
+| PUT | /api/users/me | Logged in | Update your own profile |
+| DELETE | /api/users/me | Logged in | Delete your own account |
+| GET | /api/users | Admin | List all users |
+| PUT | /api/users/:id/role | Admin | Change a user's role |
+| DELETE | /api/users/:id | Admin | Delete a user |
 
-Send the token as `Authorization: Bearer <token>`.
+### Products
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | /api/products | Public | List products (search, filter, sort, paginate) |
+| GET | /api/products/:id | Public | Get one product |
+| POST | /api/products | Admin | Create a product |
+| PUT | /api/products/:id | Admin | Update a product |
+| DELETE | /api/products/:id | Admin | Delete a product |
 
-**Users**
-- `GET /api/users/me`, `PUT /api/users/me`, `DELETE /api/users/me` own profile
-- `GET /api/users` (admin) list users
-- `PUT /api/users/:id/role` (admin) change a role
-- `DELETE /api/users/:id` (admin) delete a user
+Query parameters for `GET /api/products`: `search`, `category`, `minPrice`, `maxPrice`, `sort` (`price_asc`, `price_desc`, `name`, `newest`), `page`, `limit`.
 
-**Products**
-- `GET /api/products` list with filter, sort, search and pagination
-- `GET /api/products/:id` one product
-- `POST /api/products` (admin) create
-- `PUT /api/products/:id` (admin) update
-- `DELETE /api/products/:id` (admin) delete
+Example: `/api/products?search=shirt&category=men&sort=price_asc&page=1&limit=8`
 
-Query options: `search`, `category`, `minPrice`, `maxPrice`, `sort` (`price_asc`, `price_desc`, `name`, `newest`), `page`, `limit`
+### Orders (login required)
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | /api/orders | User, Admin | Place an order: `{ "items": [{ "product": "<id>", "quantity": 1 }] }` |
+| GET | /api/orders/my | Logged in | Orders of the current user |
+| GET | /api/orders | Admin | All orders |
+| GET | /api/orders/:id | Owner, Admin | One order |
+| PUT | /api/orders/:id/status | Admin | Set status: pending, shipped or delivered |
+| DELETE | /api/orders/:id | Admin | Delete an order |
 
-Example: `/api/products?search=shoe&category=men&minPrice=10&sort=price_asc`
+### Analytics
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | /api/analytics/recommendations | Logged in | Personalized product recommendations |
+| GET | /api/analytics/export | Admin | CSV of orders for RapidMiner |
 
-**Orders**
-- `POST /api/orders` place an order (total is calculated on the server, stock is reduced)
-- `GET /api/orders/my` own orders
-- `GET /api/orders/:id` one order (owner or admin)
-- `GET /api/orders` (admin) all orders
-- `PUT /api/orders/:id/status` (admin) pending, shipped or delivered
-- `DELETE /api/orders/:id` (admin) delete
+## Recommendation System and RapidMiner
 
-**Analytics**
-- `GET /api/analytics/recommendations` product suggestions for the logged-in user
-- `GET /api/analytics/export` (admin) order data as CSV for RapidMiner
+1. Order data is exported as CSV (`GET /api/analytics/export`; a sample is in `docs/orders.csv`).
+2. The CSV is loaded into RapidMiner to analyse which products are bought together.
+3. The `/api/analytics/recommendations` endpoint applies the same co-purchase idea on live data. It suggests products that other buyers of the same items also bought, then falls back to products from the same category, then to the newest products.
 
-## Product recommendations (RapidMiner)
-1. An admin exports order data with `GET /api/analytics/export` (saved as `docs/orders.csv`).
-2. The data is analysed in Altair AI Studio (RapidMiner) with this process: Select Attributes, Pivot, Replace Missing Values, Numerical to Binominal, Set Role, FP-Growth and Create Association Rules.
-3. The process file and screenshots are in the `docs` folder: `rapidminer-process.png` and `rapidminer-rules.png`.
-4. `GET /api/analytics/recommendations` applies the same co-purchase idea, suggesting products that other buyers of the same items also bought. It falls back to same-category products, then to the newest products.
+[Add a short description of your RapidMiner process here, and screenshots saved in `docs/`.]
 
-## Testing
-All endpoints were tested with Thunder Client, including 401 (no token), 403 (wrong role) and invalid login cases.
+## Deployment
 
-To load sample data: `node seed.js`
+- API hosted on Render, connected to this GitHub repo
+- Database hosted on MongoDB Atlas
+- Environment variables are set in the Render dashboard
 
 ## Author
-Smith Suresh
+
+Smith Suresh – https://github.com/smithsmith8943-blip
